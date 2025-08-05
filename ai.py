@@ -8,46 +8,91 @@ class AI:
         pass
 
     def solve(self, problem):
-        domains = init_domains()
-        restrict_domain(domains, problem) 
+       # initialize domains and restrict them based on the problem
+       domains = init_domains()
+       restrict_domain(domains, problem)
+       # store cells with an assigned value
+       assignments = {}
+       # used to backtrack (remember previous states)
+       stack = []
+       # make deep copy so dont modify original
+       domains = copy.deepcopy(domains)
 
-        # TODO: implement backtracking search. 
+        # run until solution or failure
+       while True:
+           #  repeatedly propagate constraints
+           # (if a cell has only one value left, remove that value from all peers)
+           # forward checking
+           changed = True
+           while changed:
+               changed = False
+               for spot in sd_spots:
+                   if spot not in assignments and len(domains[spot]) == 1:
+                       val = domains[spot][0]
+                       assignments[spot] = [val]
+                       for peer in sd_peers[spot]:
+                           if val in domains[peer]:
+                               domains[peer] = [v for v in domains[peer] if v != val]
+                               changed = True
+                               if not domains[peer]:
+                                   break
 
-        # TODO: delete this block ->
-        # Note that the display and test functions in the main file take domains as inputs. 
-        #   So when returning the final solution, make sure to take your assignment function 
-        #   and turn the value into a single element list and return them as a domain map. 
-        for spot in sd_spots:
-            domains[spot] = [1]
-        return domains
-        # <- TODO: delete this block
 
-    # TODO: add any supporting function you need
+           # check for solution if all cells are assigned
+           if len(assignments) == len(sd_spots):
+               return assignments
 
 
-    #### The following templates are only useful for the EC part #####
+           # check for failure -> if any cells have no possible values left
+           # check if no previous states to backtrack
+           # else restore previous state from stack and continue
+           failed = any(len(domains[spot]) == 0 for spot in sd_spots)
+           if failed:
+               if not stack:
+                   return None
+               # backtrack to 
+               assignments, domains, spot, tried = stack.pop()
+               domains = copy.deepcopy(domains)
+               assignments = copy.deepcopy(assignments)
+               # remove tried value from domain
+               domains[spot] = [v for v in domains[spot] if v not in tried]
+               continue
 
-    # EC: parses "problem" into a SAT problem
+
+           # make a decision (choose cell with min vals remaining)
+           unassigned = [s for s in sd_spots if s not in assignments and len(domains[s]) > 0]
+           spot = min(unassigned, key=lambda s: len(domains[s]))
+           tried = []
+           # try each value in domain
+           for val in domains[spot]:
+               # save state for backtracking
+               stack.append((copy.deepcopy(assignments), copy.deepcopy(domains), spot, tried + [val]))
+               # assign value and break to propagate
+               domains[spot] = [val]
+               break
+           else:
+               # if no value left to try, backtrack
+               if not stack:
+                   return None
+               assignments, domains, spot, tried = stack.pop()
+               domains[spot] = [v for v in domains[spot] if v not in tried]
+
+
+
+    # parses "problem" into a SAT problem
     # of input form to the program 'picoSAT';
     # returns a string usable as input to picoSAT
     # (do not write to file)
     def sat_encode(self, problem):
         text = ""
-
-        # TODO: write CNF specifications to 'text'
-
         return text
 
-    # EC: takes as input the dictionary mapping 
+    # takes as input the dictionary mapping 
     # from variables to T/F assignments solved for by picoSAT;
     # returns a domain dictionary of the same form 
     # as returned by solve()
     def sat_decode(self, assignments):
-        # TODO: decode 'assignments' into domains
-        
-        # TODO: delete this ->
         domains = {}
         for spot in sd_spots:
             domains[spot] = [1]
         return domains
-        # <- TODO: delete this
